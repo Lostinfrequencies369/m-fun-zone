@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AM Fun Zone — Slots (Competitive)</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#0f1830; --line:#26355e;
+    --text:#eaf2ff; --muted:#9fb0d6; --accent:#7cf2ff; --accent2:#9b7dff;
+    --good:#4be3a0; --warn:#ffc262; --bad:#ff6b6b;
+    --slot:#0e1831; --slotBorder:#2c3c69;
+    --glow: rgba(124,242,255,.55);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:Inter, Roboto, system-ui, Segoe UI, Arial, sans-serif; color:var(--text);
+    background:radial-gradient(1200px 800px at 80% -10%, rgba(21,33,58,1) 0%, var(--bg) 55%),
+               radial-gradient(900px 600px at -20% 110%, rgba(25,31,57,1) 0%, var(--bg) 60%),
+               var(--bg);
+    min-height:100svh; display:flex; align-items:center; justify-content:center; padding:16px;
+  }
+  .wrap{ width:min(1100px, 100%); margin-inline:auto; }
+
+  .btn{appearance:none;border:0;cursor:pointer;padding:12px 16px;border-radius:12px;font-weight:800;letter-spacing:.3px;
+    color:#07101c;background:linear-gradient(90deg, var(--accent), var(--accent2));box-shadow:0 8px 20px rgba(124,242,255,.25),0 2px 0 rgba(255,255,255,.2) inset;min-width:110px}
+  .btn.small{min-width:unset;padding:10px 12px}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none}
+
+  .top{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+  .brand{font-weight:900;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .name{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;min-width:260px}
+  .name input{background:transparent;border:0;outline:none;color:var(--text);width:150px;min-width:0}
+
+  .card{background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+    border:1px solid rgba(148,163,184,.18);border-radius:18px;padding:14px;overflow:hidden}
+  .sub{color:var(--muted);margin:6px 0 12px}
+
+  /* Instructions */
+  .intro{margin:0 0 12px;border:1px solid rgba(148,163,184,.25);border-radius:16px;background:rgba(255,255,255,.03)}
+  .intro h2{margin:0;padding:12px;border-bottom:1px solid rgba(148,163,184,.2)}
+  .intro .body{padding:12px}
+  .intro ul{margin:0;padding-left:18px;color:var(--muted);line-height:1.6}
+  .intro .actions{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+
+  .machine{border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--panel)}
+  .machineHead{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;margin-bottom:10px}
+  .actionBar{display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:8px;align-content:start}
+
+  .stats{display:grid;grid-template-columns:repeat(3, minmax(0,1fr));gap:8px;align-content:start}
+  .pill{padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--muted);background:rgba(255,255,255,.02);text-align:center;font-weight:800;min-height:48px;display:grid;place-items:center}
+  .pill.compact{padding:6px 8px;min-height:38px;font-size:.9rem;line-height:1.1}
+  .pill .label{display:block;font-size:.82em;color:var(--muted)}
+  .pill .val{display:block;font-size:1.05em;color:var(--text);font-weight:900;word-break:keep-all}
+
+  /* Reels: 3 visible rows, continuous flow + payline */
+  .reels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px;position:relative}
+  .reel{height:222px; border:1px solid var(--slotBorder);border-radius:14px;background:var(--slot);overflow:hidden;position:relative}
+  .reel .strip{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;gap:6px;align-items:center;transform:translateY(0)}
+  .reel .cell{height:70px;display:grid;place-items:center;font-size:40px}
+  .reels::after{
+    content:""; position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
+    border-top:2px dashed rgba(124,242,255,.35); pointer-events:none;
+  }
+  .payline-glow::after{
+    border-top:3px solid var(--glow);
+    box-shadow:0 -6px 14px var(--glow), 0 6px 14px var(--glow);
+  }
+
+  .hud{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+  .toast{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--muted);min-height:44px;display:flex;align-items:center}
+
+  #leverZone{border:1px dashed var(--line);border-radius:14px;padding:12px 10px 18px;text-align:center;color:var(--muted);margin-top:10px}
+  #leverHandle{
+    margin:10px auto 0;width:48px;height:48px;border-radius:50%;
+    background:radial-gradient(circle at 30% 30%, #ffffff66, #ffffff22 40%, #ffffff00 60%), var(--accent2);
+    box-shadow:0 10px 18px rgba(155,125,255,.30);touch-action:none;transform:translateY(0);
+    transition:transform .18s cubic-bezier(.2,.7,.2,1.2);
+  }
+
+  @media (max-width:640px){
+    .name{min-width:unset;width:100%}
+    .machineHead{grid-template-columns:1fr}
+    .actionBar{grid-template-columns:repeat(2,1fr)}
+    .stats{grid-template-columns:repeat(3,1fr)}
+    .btn{min-width:unset}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div class="brand">🎰 AM Fun Zone</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="name">
+        <span>Player:</span>
+        <input id="playerName" placeholder="Enter your name" maxlength="24" />
+        <button class="btn small" id="saveName">Save</button>
+      </div>
+      <button class="btn small" id="muteBtn">🔊 Sound</button>
+    </div>
+  </div>
+
+  <!-- Instructions Panel -->
+  <section class="intro" id="intro">
+    <h2>How to Play — Instructions</h2>
+    <div class="body">
+      <ul>
+        <li>Drag the lever down or press <b>SPIN</b>. Centre line decides the result.</li>
+        <li><b>🃏 Wild</b> completes matches. <b>x2/x3</b> multiply payout. <b>💰💰💰</b> grabs the Jackpot pot.</li>
+        <li>3 same → bigger payout • 2 same → small payout • 💎/7️⃣ are premium matches.</li>
+        <li>Reset anytime to start a fresh session. Leaderboard keeps best score per name.</li>
+      </ul>
+      <div class="actions">
+        <button class="btn" id="startBtn">Start Game</button>
+        <button class="btn ghost" id="hideBtn">Hide</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="gameCard">
+    <h2 style="margin:0 0 6px">Play Now</h2>
+    <p class="sub">Competitive mode: tight payouts, exciting moments only.</p>
+
+    <div class="machine">
+      <div class="machineHead">
+        <div class="actionBar">
+          <button class="btn" id="spinBtn">SPIN</button>
+          <button class="btn ghost" id="buyTurnBtn">Buy +1 Turn (10🪙)</button>
+          <button class="btn ghost" id="resetBtn">Reset</button>
+          <button class="btn ghost" id="leaderBtn">Leaderboard</button>
+        </div>
+        <div class="stats" id="statsBox">
+          <div class="pill compact"><span class="label">High</span><span class="val" id="highScore">0</span></div>
+          <div class="pill"><span class="label">Score</span><span class="val" id="score">0</span></div>
+          <div class="pill"><span class="label">Coins</span><span class="val" id="coins">10</span></div>
+          <div class="pill compact"><span class="label">Turns</span><span class="val" id="turns">10</span></div>
+          <div class="pill compact"><span class="label">Jackpot</span><span class="val" id="jackpot">0</span></div>
+        </div>
+      </div>
+
+      <div class="reels" id="reels">
+        <div class="reel" id="r1"><div class="strip"></div></div>
+        <div class="reel" id="r2"><div class="strip"></div></div>
+        <div class="reel" id="r3"><div class="strip"></div></div>
+      </div>
+
+      <div class="hud"><div class="toast" id="result">Ready.</div></div>
+
+      <div id="leverZone">
+        Drag the lever <b>down</b> to spin.
+        <div id="leverHandle"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Leaderboard Modal -->
+  <dialog id="boardModal" style="border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text)">
+    <div style="padding:12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
+      <strong>Leaderboard — Top 10</strong>
+      <button class="btn ghost small" id="boardClose">Close</button>
+    </div>
+    <div style="padding:14px">
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr><th style="text-align:left;padding:6px 8px;color:var(--muted)">#</th><th style="text-align:left;padding:6px 8px;color:var(--muted)">Name</th><th style="text-align:left;padding:6px 8px;color:var(--muted)">Score</th><th style="text-align:left;padding:6px 8px;color:var(--muted)">Date</th></tr></thead>
+        <tbody id="boardBody"></tbody>
+      </table>
+    </div>
+  </dialog>
+
+  <!-- Styles for dialog glow states -->
+  <style>
+    .toast.legend { color:#fff; text-shadow:0 0 8px #9b7dff; }
+    .toast.jackpot { color:#fff; text-shadow:0 0 10px #7cf2ff; }
+  </style>
+</div>
+
+<script>
+(function(){
+  /* ========= Symbols & Paytable ========= */
+  const SYMS = [
+    {s:"🍒", w:24, payout:{2:10, 3:20}},
+    {s:"🍋", w:20, payout:{2:12, 3:24}},
+    {s:"⭐", w:16, payout:{2:15, 3:30}},
+    {s:"🔔", w:14, payout:{2:16, 3:35}},
+    {s:"💎", w:8,  payout:{2:20, 3:50}},
+    {s:"7️⃣", w:5,  payout:{3:100}},
+    {s:"🃏", w:5,  wild:true},
+    {s:"x2", w:3,  mult:2},
+    {s:"x3", w:1.5, mult:3},
+    {s:"💰", w:0.8, jackpot:true},
+  ];
+  const BUY_TURN_COST = 10;
+
+  /* ========= DOM ========= */
+  const reels = ['r1','r2','r3'].map(id=>document.getElementById(id));
+  const spinBtn = document.getElementById('spinBtn');
+  const buyTurnBtn = document.getElementById('buyTurnBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const resultEl = document.getElementById('result');
+  const lever = document.getElementById('leverHandle');
+  const muteBtn = document.getElementById('muteBtn');
+
+  const highEl = document.getElementById('highScore');
+  const scoreEl = document.getElementById('score');
+  const coinsEl = document.getElementById('coins');
+  const turnsEl = document.getElementById('turns');
+  const jackpotEl = document.getElementById('jackpot');
+
+  const intro = document.getElementById('intro');
+  const startBtn = document.getElementById('startBtn');
+  const hideBtn = document.getElementById('hideBtn');
+
+  const boardModal = document.getElementById('boardModal');
+  const boardBody = document.getElementById('boardBody');
+  const boardClose = document.getElementById('boardClose');
+  const leaderBtn = document.getElementById('leaderBtn');
+
+  /* ========= Audio (no external files) ========= */
+  let muted = JSON.parse(localStorage.getItem('amfz_muted')||'false');
+  function beep(type="tick"){
+    if(muted || !window.AudioContext) return;
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type = "triangle";
+    const now = ctx.currentTime;
+    let freq = 440;
+    if(type==="tick") freq=520;
+    if(type==="hit") freq=700;
+    if(type==="legend") freq=820;
+    if(type==="jackpot") freq=240;
+    o.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.exponentialRampToValueAtTime(0.2, now+0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now+0.15);
+    o.start(now); o.stop(now+0.16);
+  }
+  function vibrate(pattern){ if(navigator.vibrate) navigator.vibrate(pattern); }
+  function setMuteUI(){ muteBtn.textContent = muted? "🔇 Muted" : "🔊 Sound"; }
+
+  /* ========= State ========= */
+  let score=0, coins=10, turns=10, high=0, spinning=false, jackpotPot=0;
+  function updateHUD(){ highEl.textContent=high; scoreEl.textContent=score; coinsEl.textContent=coins; turnsEl.textContent=turns; jackpotEl.textContent=jackpotPot; }
+
+  /* ========= Weighted random ========= */
+  const bag = []; SYMS.forEach(s=>{ const n=Math.max(1, Math.round(s.w*10)); for(let i=0;i<n;i++) bag.push(s); });
+  function pickSym(){ return bag[Math.floor(Math.random()*bag.length)].s; }
+
+  /* ========= Looping Reels ========= */
+  class LoopReel{
+    constructor(el){
+      this.el = el; this.strip = el.querySelector('.strip');
+      this.cellH=70; this.gap=6; this.step=this.cellH+this.gap;
+      this.offset=0; this.speed=0; this.running=false; this.raf=null;
+      this.populate(24);
+    }
+    populate(n){ this.strip.innerHTML=""; for(let i=0;i<n;i++){ const d=document.createElement('div'); d.className='cell'; d.textContent=pickSym(); this.strip.appendChild(d);} this.offset=0; this.strip.style.transform='translateY(0)'; }
+    start(speed=18){
+      if(this.running) return;
+      this.speed=speed; this.running=true;
+      const tick=()=>{
+        if(!this.running) return;
+        this.offset+=this.speed;
+        while(this.offset>=this.step){
+          this.offset-=this.step;
+          const first=this.strip.firstElementChild;
+          this.strip.appendChild(first);
+          first.textContent=pickSym();
+          beep("tick");
+        }
+        this.strip.style.transform=`translateY(${-this.offset}px)`;
+        this.raf=requestAnimationFrame(tick);
+      };
+      this.raf=requestAnimationFrame(tick);
+    }
+    async stop(finalSymbol, decelMs=900){
+      return new Promise(resolve=>{
+        const start=performance.now(); const init=this.speed||16; const easeOut=t=>1-Math.pow(1-t,3);
+        const decel=(now)=>{
+          const t=Math.min(1,(now-start)/decelMs);
+          this.speed=Math.max(2, init*(1-easeOut(t)));
+          if(t<1){ requestAnimationFrame(decel); }
+          else {
+            const remainder=this.offset%this.step; const extra=remainder?(this.step-remainder):0;
+            const snapFrames=Math.ceil(extra/this.speed); let i=0;
+            const snap=()=>{
+              if(i++<snapFrames){ this.offset+=this.speed; this.strip.style.transform=`translateY(${-this.offset}px)`; requestAnimationFrame(snap); }
+              else {
+                let safety=0;
+                while(this.strip.children[1].textContent!==finalSymbol && safety++<60){
+                  const first=this.strip.firstElementChild; this.strip.appendChild(first);
+                }
+                this.strip.children[1].textContent=finalSymbol;
+                this.offset=0; this.strip.style.transform='translateY(0)';
+                this.running=false; cancelAnimationFrame(this.raf); resolve();
+              }
+            }; snap();
+          }
+        }; requestAnimationFrame(decel);
+      });
+    }
+  }
+  const REELS = reels.map(el=>new LoopReel(el));
+
+  /* ========= Evaluation (centre line only) ========= */
+  function evalSpin(finals){
+    const meta = finals.map(s => SYMS.find(x=>x.s===s) || {});
+    const mult = meta.reduce((m,x)=> m * (x.mult || 1), 1);
+    const wilds = meta.filter(m=>m.wild).length;
+    const isJackpot = meta.every(m=>m.jackpot);
+    const paySyms = finals.filter(s => !["x2","x3","🃏","💰"].includes(s));
+    const counts = {}; paySyms.forEach(s=>counts[s]=(counts[s]||0)+1);
+    let bestSym = Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0] || paySyms[0];
+    let bestCount = (counts[bestSym]||0) + wilds;
+    let base=0, coin=0, tag="try";
+    if (isJackpot) { tag="jackpot"; coin = jackpotPot; }
+    else if (bestCount === 3) {
+      const def = SYMS.find(x=>x.s===bestSym);
+      base = (def?.payout?.[3]||0); coin = 3; tag = (bestSym==="💎"||bestSym==="7️⃣") ? "legend" : "triple";
+    } else if (bestCount === 2) {
+      const def = SYMS.find(x=>x.s===bestSym);
+      base = Math.max(8, (def?.payout?.[2]||10)); coin = 1; tag = "double";
+    }
+    base = Math.round(base * mult);
+    coin = Math.round(coin * mult);
+    return { base, coin, mult, tag, bestSym, bestCount, isJackpot };
+  }
+
+  function showDialog(tag){
+    const box = resultEl;
+    const reelsEl = document.querySelector('.reels');
+    box.classList.remove('legend','jackpot');
+    reelsEl.classList.remove('payline-glow');
+    let text = "Try again…";
+    if(tag==="jackpot"){ text="💥 JACKPOT UNLOCKED! The pot is yours 💥"; box.classList.add('jackpot'); reelsEl.classList.add('payline-glow'); beep("jackpot"); vibrate([40,100,40]); }
+    else if(tag==="legend"){ text="Legendary Hit!"; box.classList.add('legend'); reelsEl.classList.add('payline-glow'); beep("legend"); }
+    else if(tag==="triple"){ text="🔥 TRIPLE MATCH! Pure Luck!"; reelsEl.classList.add('payline-glow'); beep("hit"); }
+    else if(tag==="double"){ text="Double Hit — so close!"; beep("hit"); }
+    box.textContent = text;
+    box.animate([{transform:"scale(.96)"},{transform:"scale(1)"}], {duration:220, easing:"cubic-bezier(.2,.8,.2,1)"});
+  }
+
+  /* ========= Spin flow ========= */
+  async function spin(){
+    if(spinning) return;
+    if(turns<=0){ resultEl.textContent='No turns left. Buy one for 10🪙.'; return; }
+    turns--; jackpotPot+=1; updateHUD(); spinning=true; spinBtn.disabled=true; buyTurnBtn.disabled=true;
+
+    const finals = REELS.map(()=> pickSym());
+    document.querySelector('.reels').classList.remove('payline-glow');
+
+    REELS.forEach((r,i)=> r.start(20 + i*1.5));
+
+    await new Promise(r=>setTimeout(r, 650));
+    await REELS[0].stop(finals[0], 800);
+    await new Promise(r=>setTimeout(r, 120));
+    await REELS[1].stop(finals[1], 900);
+    await new Promise(r=>setTimeout(r, 120));
+    await REELS[2].stop(finals[2], 1000);
+
+    const payout = evalSpin(finals);
+
+    if (payout.isJackpot) {
+      coins += payout.coin; jackpotPot = 0; showDialog("jackpot");
+    } else if (payout.base > 0 || payout.coin > 0) {
+      score += payout.base; coins += payout.coin; showDialog(payout.tag);
+    } else {
+      showDialog("try");
+    }
+
+    if(score>high) high=score;
+    spinning=false; spinBtn.disabled=false; buyTurnBtn.disabled=false;
+    updateHUD();
+  }
+
+  /* ========= Actions ========= */
+  function buyTurn(){ if(spinning) return; if(coins>=BUY_TURN_COST){ coins-=BUY_TURN_COST; turns+=1; updateHUD(); } else { resultEl.textContent='Not enough coins.'; } }
+  function resetGame(){ if(spinning) return; score=0; coins=10; turns=10; resultEl.textContent='Ready.'; updateHUD(); }
+
+  spinBtn.addEventListener('click', spin);
+  buyTurnBtn.addEventListener('click', buyTurn);
+  resetBtn.addEventListener('click', resetGame);
+
+  /* ========= Lever control ========= */
+  (function(){
+    let startY=null, dragging=false, maxPull=120, threshold=70;
+    function setY(y){
+      const clamped = Math.max(0, Math.min(maxPull, y));
+      lever.style.transition = 'transform .06s cubic-bezier(.2,.8,.2,1)';
+      lever.style.transform = `translateY(${clamped}px)`;
+    }
+    function onStart(e){ dragging=true; const p=('touches'in e)?e.touches[0].clientY:e.clientY; startY=p; lever.style.transition='transform .03s linear'; }
+    function onMove(e){ if(!dragging) return; const p=('touches'in e)?e.touches[0].clientY:e.clientY; setY(p-startY); }
+    function onEnd(e){ if(!dragging) return; dragging=false; const p=('changedTouches'in e)?e.changedTouches[0].clientY:(e.clientY??startY); const dy=Math.max(0, p-startY);
+      lever.style.transition='transform .22s cubic-bezier(.15,.9,.2,1.4)'; lever.style.transform='translateY(0px)';
+      if(dy>threshold) spin();
+    }
+    lever.addEventListener('mousedown', onStart); window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onEnd);
+    lever.addEventListener('touchstart', onStart, {passive:true}); window.addEventListener('touchmove', onMove, {passive:true}); window.addEventListener('touchend', onEnd);
+  })();
+
+  /* ========= Mute toggle ========= */
+  function setMute(){ localStorage.setItem('amfz_muted', JSON.stringify(muted)); setMuteUI(); }
+  setMuteUI();
+  muteBtn.addEventListener('click', ()=>{ muted=!muted; setMute(); });
+
+  /* ========= Leaderboard (local top 10 unique) ========= */
+  function nameLocked(){ return localStorage.getItem('amfz_locked_name'); }
+  document.getElementById('saveName').addEventListener('click', ()=>{
+    const v=document.getElementById('playerName').value.trim()||'Player';
+    localStorage.setItem('amfz_locked_name', v);
+    document.getElementById('playerName').disabled=true;
+    document.getElementById('saveName').disabled=true;
+  });
+  function pushScore(){
+    const name = nameLocked() || (document.getElementById('playerName').value.trim()||'Player');
+    const rec = { name, score, ts: Date.now() };
+    let arr = JSON.parse(localStorage.getItem('amfz_board')||'[]');
+    const map = new Map(arr.map(x=>[x.name, x]));
+    if(!map.has(name) || score > map.get(name).score) map.set(name, rec);
+    arr = Array.from(map.values()).sort((a,b)=> b.score - a.score || a.ts - b.ts).slice(0,10);
+    localStorage.setItem('amfz_board', JSON.stringify(arr));
+  }
+  leaderBtn.addEventListener('click', ()=>{
+    pushScore();
+    const arr = JSON.parse(localStorage.getItem('amfz_board')||'[]');
+    boardBody.innerHTML="";
+    if(!arr.length){ boardBody.innerHTML='<tr><td colspan="4" style="padding:8px;color:var(--muted)">No scores yet.</td></tr>'; }
+    arr.forEach((e,i)=>{
+      const d=new Date(e.ts);
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td style="padding:6px 8px">${i+1}</td><td style="padding:6px 8px">${e.name}</td><td style="padding:6px 8px">${e.score}</td><td style="padding:6px 8px">${d.toLocaleDateString()} ${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</td>`;
+      boardBody.appendChild(tr);
+    });
+    boardModal.showModal();
+  });
+  boardClose.addEventListener('click', ()=>boardModal.close());
+
+  /* ========= Instructions controls ========= */
+  startBtn.addEventListener('click', ()=>{ intro.classList.add('hide'); document.getElementById('gameCard').scrollIntoView({behavior:'smooth', block:'start'}); });
+  hideBtn.addEventListener('click', ()=> intro.classList.add('hide'));
+
+  /* ========= Init ========= */
+  function init(){
+    high = parseInt(localStorage.getItem('amfz_high')||'0',10);
+    updateHUD();
+    REELS.forEach(r=>r.populate(24));
+    window.addEventListener('beforeunload', ()=>{ localStorage.setItem('amfz_high', high); pushScore(); });
+  }
+  init();
+})();
+</script>
+</body>
+</html>
